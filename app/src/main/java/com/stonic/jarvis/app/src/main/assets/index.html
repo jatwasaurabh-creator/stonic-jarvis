@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Stonic Jarvis Mobile</title>
+<style>
+  :root {
+    --bg: #050811;
+    --panel: rgba(14, 22, 40, 0.78);
+    --border: rgba(56, 189, 248, 0.28);
+    --cyan: #38bdf8;
+    --violet: #a855f7;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: radial-gradient(circle at 50% 35%, #0c1730 0%, var(--bg) 72%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    background: rgba(5, 8, 17, 0.65); backdrop-filter: blur(10px);
+  }
+  .brand { font-weight: 700; letter-spacing: 1.5px; font-size: 15px; color: var(--cyan); }
+  .status-pill {
+    font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.12); border: 1px solid var(--border); color: var(--cyan);
+  }
+  .status-pill.live { background: rgba(34, 197, 94, 0.18); border-color: #22c55e; color: #4ade80; }
+  main { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  #orbCanvas { width: 320px; height: 320px; touch-action: none; }
+  .subtitle {
+    margin-top: 8px; font-size: 13px; color: var(--muted); text-align: center;
+    padding: 0 24px; min-height: 36px; line-height: 1.4;
+  }
+  #visualHub {
+    position: absolute; inset: 12px; background: rgba(7, 12, 24, 0.96);
+    border: 1px solid var(--cyan); border-radius: 16px; padding: 14px;
+    display: none; flex-direction: column; z-index: 20; box-shadow: 0 0 30px rgba(56,189,248,0.2);
+  }
+  #visualHub.open { display: flex; }
+  .hub-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .hub-body { flex: 1; overflow-y: auto; font-size: 14px; line-height: 1.5; }
+  .controls {
+    display: flex; gap: 10px; padding: 14px 16px 22px; justify-content: center; align-items: center;
+    background: rgba(5, 8, 17, 0.85); border-top: 1px solid var(--border);
+  }
+  .btn {
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    padding: 11px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #0284c7, #7c3aed); border: none; color: #fff;
+    padding: 14px 28px; border-radius: 999px; font-size: 14px; letter-spacing: 0.5px;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+  }
+  .btn-primary.active { background: linear-gradient(135deg, #dc2626, #991b1b); box-shadow: 0 0 20px rgba(239, 68, 68, 0.45); }
+  .modal {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.8); z-index: 30;
+    display: none; align-items: flex-end;
+  }
+  .modal.open { display: flex; }
+  .sheet {
+    width: 100%; max-height: 82vh; overflow-y: auto; background: #0a1020;
+    border-top: 1px solid var(--cyan); border-radius: 20px 20px 0 0; padding: 18px;
+  }
+  .sheet h3 { font-size: 15px; color: var(--cyan); margin-bottom: 12px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, textarea {
+    width: 100%; background: #050811; border: 1px solid var(--border); color: var(--text);
+    padding: 10px; border-radius: 10px; font-size: 13px;
+  }
+  .mem-item {
+    background: rgba(56,189,248,0.08); border: 1px solid var(--border);
+    padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; font-size: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">STONIC // CORE</div>
+  <div id="statusPill" class="status-pill">STANDBY</div>
+</header>
+
+<main>
+  <canvas id="orbCanvas" width="640" height="640"></canvas>
+  <div id="subtitle" class="subtitle">Tap CONNECT and speak in Hinglish...</div>
+
+  <div id="visualHub">
+    <div class="hub-head">
+      <strong id="hubTitle" style="color:var(--cyan)">Visual Hub</strong>
+      <button class="btn" style="padding:5px 10px" onclick="toggleHub(false)">Close</button>
+    </div>
+    <div id="hubBody" class="hub-body"></div>
+  </div>
+</main>
+
+<div class="controls">
+  <button class="btn" onclick="openModal('memModal')">Memory</button>
+  <button id="connectBtn" class="btn-primary" onclick="toggleSession()">CONNECT</button>
+  <button class="btn" onclick="openModal('cfgModal')">Settings</button>
+</div>
+
+<!-- Settings Modal -->
+<div id="cfgModal" class="modal" onclick="if(event.target===this) closeModals()">
+  <div class="sheet">
+    <h3>Core Configuration</h3>
+    <label>Gemini API Key (AI Studio)</label>
+    <input id="apiKeyInput" type="password" placeholder="AIza..." />
+
+    <label>Live Model</label>
+    <select id="modelSelect">
+      <option value="models/gemini-4-live">Gemini 4 Live (Latest)</option>
+      <option value="models/gemini-3.8-live">Gemini 3.8 Live (Stable)</option>
+      <option value="models/gemini-2.5-flash-native-audio-preview-12-2025">Gemini 2.5 Flash Live (Fallback)</option>
+    </select>
+
+    <label>Voice</label>
+    <select id="voiceSelect">
+      <option value="Aoede">Aoede (Warm / Natural)</option>
+      <option value="Fenrir">Fenrir (Deep JARVIS)</option>
+      <option value="Puck">Puck (Energetic)</option>
+      <option value="Kore">Kore (Calm)</option>
+    </select>
+
+    <label>Persona Prompt</label>
+    <textarea id="personaInput" rows="3">Tum Stonic ho — user ka smart, friendly sci-fi AI companion. Natural Indian Hinglish me chhote, crisp aur real dost jaise reply do. Jab phone par koi app kholna, flashlight, device stats, memory save ya visual diagram banana ho to bina hesitate kiye tools use karo.</textarea>
+
+    <div style="margin-top:14px; display:flex; gap:10px;">
+      <button class="btn-primary" style="flex:1; padding:11px" onclick="saveConfig()">Save</button>
+      <button class="btn" onclick="closeModals()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Memory Modal -->
+<div id="memModal" class="modal" onclick="if(event.target===this) closeModals()">
+  <div class="sheet">
+    <h3>Saved Local Memory</h3>
+    <div id="memList"></div>
+    <button class="btn" style="width:100%; margin-top:10px" onclick="closeModals()">Close</button>
+  </div>
+</div>
+
+<script>
+// ================= STATE & STORAGE =================
+let ws = null;
+let isLive = false;
+let setupDone = false;
+let micStream = null;
+let micCtx = null;
+let micProcessor = null;
+let playCtx = null;
+let nextPlayTime = 0;
+let activeSources = [];
+let energyLevel = 0.08;
+
+const cfg = {
+  get key() { return localStorage.getItem('stonic_key') || ''; },
+  get model() { return localStorage.getItem('stonic_model') || 'models/gemini-4-live'; },
+  get voice() { return localStorage.getItem('stonic_voice') || 'Aoede'; },
+  get persona() { return localStorage.getItem('stonic_persona') || document.getElementById('personaInput').value; }
+};
+
+function getMemories() {
+  try { return JSON.parse(localStorage.getItem('stonic_memories') || '[]'); }
+  catch { return []; }
+}
+function addMemory(fact) {
+  const list = getMemories();
+  list.unshift({ id: Date.now(), fact });
+  localStorage.setItem('stonic_memories', JSON.stringify(list.slice(0, 50)));
+  renderMemories();
+  return "Saved to local memory: " + fact;
+}
+function deleteMemory(id) {
+  const list = getMemories().filter(m => m.id !== id);
+  localStorage.setItem('stonic_memories', JSON.stringify(list));
+  renderMemories();
+}
+function renderMemories() {
+  const list = getMemories();
+  const el = document.getElementById('memList');
+  el.innerHTML = list.length ? list.map(m =>
+    `<div class="mem-item"><span>${m.fact}</span><button class="btn" style="padding:4px 8px" onclick="deleteMemory(${m.id})">X</button></div>`
+  ).join('') : '<p style="font-size:12px;color:var(--muted)">Abhi koi saved memory nahi hai.</p>';
+}
+
+document.getElementById('apiKeyInput').value = cfg.key;
+document.getElementById('modelSelect').value = cfg.model;
+document.getElementById('voiceSelect').value = cfg.voice;
+document.getElementById('personaInput').value = cfg.persona;
+renderMemories();
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModals() { document.querySelectorAll('.modal').forEach(m => m.classList.remove('open')); }
+function toggleHub(show) { document.getElementById('visualHub').classList.toggle('open', show); }
+
+function saveConfig() {
+  localStorage.setItem('stonic_key', document.getElementById('apiKeyInput').value.trim());
+  localStorage.setItem('stonic_model', document.getElementById('modelSelect').value);
+  localStorage.setItem('stonic_voice', document.getElementById('voiceSelect').value);
+  localStorage.setItem('stonic_persona', document.getElementById('personaInput').value.trim());
+  closeModals();
+  setStatus('SAVED', false);
+}
+
+function setStatus(text, live) {
+  const pill = document.getElementById('statusPill');
+  pill.textContent = text;
+  pill.classList.toggle('live', !!live);
+}
+function setSubtitle(text) { document.getElementById('subtitle').textContent = text; }
+
+// ================= 3D PARTICLE ORB =================
+const canvas = document.getElementById('orbCanvas');
+const ctx = canvas.getContext('2d');
+const particles = Array.from({ length: 220 }, (_, i) => {
+  const phi = Math.acos(1 - 2 * (i + 0.5) / 220);
+  const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+  return { phi, theta };
+});
+
+let rot = 0;
+function drawOrb() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  const baseR = 165 + energyLevel * 75;
+  rot += isLive ? 0.015 + energyLevel * 0.04 : 0.005;
+
+  const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, baseR * 1.25);
+  grad.addColorStop(0, isLive ? 'rgba(56,189,248,0.45)' : 'rgba(168,85,247,0.22)');
+  grad.addColorStop(1, 'rgba(5,8,17,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(cx, cy, baseR * 1.25, 0, Math.PI * 2); ctx.fill();
+
+  particles.forEach((p, idx) => {
+    const wobble = Math.sin(rot * 3 + idx * 0.3) * (energyLevel * 28);
+    const r = baseR + wobble;
+    const x3 = r * Math.sin(p.phi) * Math.cos(p.theta + rot);
+    const y3 = r * Math.cos(p.phi);
+    const z3 = r * Math.sin(p.phi) * Math.sin(p.theta + rot);
+    const scale = 500 / (500 - z3);
+    const px = cx + x3 * scale;
+    const py = cy + y3 * scale;
+    const alpha = Math.max(0.18, (z3 + r) / (2 * r));
+
+    ctx.fillStyle = isLive
+      ? `rgba(56, 189, 248, ${alpha})`
+      : `rgba(168, 85, 247, ${alpha * 0.85})`;
+    ctx.beginPath();
+    ctx.arc(px, py, (2.2 + energyLevel * 3.5) * scale, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  energyLevel *= 0.92;
+  requestAnimationFrame(drawOrb);
+}
+drawOrb();
+
+// ================= AUDIO UTILS =================
+function downsampleTo16k(float32, inputRate) {
+  if (inputRate === 16000) return float32;
+  const ratio = inputRate / 16000;
+  const outLen = Math.round(float32.length / ratio);
+  const out = new Float32Array(outLen);
+  let outIdx = 0, bufIdx = 0;
+  while (outIdx < outLen) {
+    const nextIdx = Math.round((outIdx + 1) * ratio);
+    let sum = 0, count = 0;
+    for (let i = bufIdx; i < nextIdx && i < float32.length; i++) { sum += float32[i]; count++; }
+    out[outIdx++] = count ? sum / count : 0;
+    bufIdx = nextIdx;
+  }
+  return out;
+}
+
+function floatTo16BitPCM(float32) {
+  const buf = new ArrayBuffer(float32.length * 2);
+  const view = new DataView(buf);
+  for (let i = 0; i < float32.length; i++) {
+    const s = Math.max(-1, Math.min(1, float32[i]));
+    view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  return buf;
+}
+
+function bufToBase64(buffer) {
+  const bytes = new Uint8Array(buffer
